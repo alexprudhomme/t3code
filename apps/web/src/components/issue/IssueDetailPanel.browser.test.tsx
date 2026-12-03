@@ -124,6 +124,7 @@ vi.mock(import("~/state/issues"), async (original) => {
         parent: jiraIssue("ENG-1", "open"),
         children: [jiraIssue("ENG-6", "closed"), jiraIssue("ENG-7", "open")],
         childrenTotal: 3,
+        childrenClosed: 2,
         linked: [jiraIssue("OPS-4", "open", "is blocked by")],
       },
     }),
@@ -400,9 +401,9 @@ describe("IssueDetailPanel", () => {
     );
     await expect.element(screen.getByText("Relations", { exact: true })).toBeInTheDocument();
     await expect.element(screen.getByText("Parent", { exact: true })).toBeInTheDocument();
-    // One of the two children read is done, out of three the tracker counted.
+    // The tracker's own count, which includes the child not read.
     await expect
-      .element(screen.getByText("Child issues (1 of 3 done)", { exact: true }))
+      .element(screen.getByText("Sub-issues (2 of 3 closed)", { exact: true }))
       .toBeInTheDocument();
     await expect.element(screen.getByText("is blocked by", { exact: true })).toBeInTheDocument();
 

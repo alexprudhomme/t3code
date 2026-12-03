@@ -216,6 +216,8 @@ export const ReadIssueResult = Schema.Struct({
       children: Schema.Array(RelatedIssueEntry),
       /** Can exceed the children listed. */
       childrenTotal: Schema.Number,
+      /** Closed children among all of them, listed or not. */
+      childrenClosed: Schema.Number,
       linked: Schema.Array(RelatedIssueEntry),
     }),
   ),
@@ -288,7 +290,7 @@ const ListIssuesTool = Tool.make("list_issues", {
 
 const ReadIssueTool = Tool.make("read_issue", {
   description:
-    "Read an issue: body, state, labels, assignees, recent comments and linked pull requests. Pass its url, or its key.",
+    "Read an issue: body, state, labels, assignees, recent comments, linked pull requests, and its parent, sub-issues and linked issues where the tracker reports them. Pass its url, or its key.",
   parameters: IssueTargetInput,
   success: ReadIssueResult,
   failure: IssueToolError,

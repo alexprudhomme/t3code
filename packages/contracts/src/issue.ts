@@ -226,6 +226,8 @@ export const IssueRelations = Schema.Struct({
   children: Schema.Array(IssueRelatedIssue),
   /** How many children the issue has, which can exceed the ones read into `children`. */
   childrenTotal: NonNegativeInt,
+  /** How many of all its children are closed, counted by the tracker past the ones read. */
+  childrenClosed: NonNegativeInt,
   linked: Schema.Array(IssueRelatedIssue),
 });
 export type IssueRelations = typeof IssueRelations.Type;

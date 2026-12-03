@@ -383,8 +383,10 @@ describe("JiraIssueTracker", () => {
           };
         },
         "POST /rest/api/3/search/approximate-count": ({ body }) => {
-          expect(body).toEqual({ jql: 'parent = "ENG-1" ORDER BY created ASC' });
-          return { count: 5 };
+          const { jql } = body as { jql: string };
+          return {
+            count: { 'parent = "ENG-1"': 5, 'parent = "ENG-1" AND statusCategory = Done': 4 }[jql],
+          };
         },
       });
       const api = yield* tracker;
@@ -407,8 +409,9 @@ describe("JiraIssueTracker", () => {
             state: { category: "open", name: "In Progress" },
           }),
         ],
-        // A capped search counts the rest instead of reading them.
+        // A capped search counts the rest, and how many are closed, instead of reading them.
         childrenTotal: 5,
+        childrenClosed: 4,
         linked: [
           {
             scope: "OPS",
@@ -426,7 +429,7 @@ describe("JiraIssueTracker", () => {
           }),
         ],
       });
-      expect(requests.filter((request) => request.path.includes("/search/"))).toHaveLength(2);
+      expect(requests.filter((request) => request.path.includes("/search/"))).toHaveLength(3);
     }),
   );
 
@@ -462,6 +465,7 @@ describe("JiraIssueTracker", () => {
           expect.objectContaining({ key: "ENG-7", state: { category: "open", name: "To Do" } }),
         ],
         childrenTotal: 2,
+        childrenClosed: 1,
         linked: [],
       });
     }),
@@ -482,6 +486,7 @@ describe("JiraIssueTracker", () => {
         parent: null,
         children: [],
         childrenTotal: 0,
+        childrenClosed: 0,
         linked: [],
       });
     }),

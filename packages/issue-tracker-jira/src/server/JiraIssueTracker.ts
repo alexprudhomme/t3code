@@ -179,15 +179,19 @@ function toRelations(
   children: {
     readonly issues: ReadonlyArray<JiraApi.JiraIssueStub>;
     readonly total: number;
+    /** Counted by Jira when the search was capped; otherwise the ones read are all of them. */
+    readonly closed: number | null;
   } | null,
 ): TrackerIssueRelations {
   const { parent, subtasks, issuelinks } = issue.fields;
   // The children search covers epics and subtasks alike; subtasks are what is left when it fails.
-  const read = children ?? { issues: subtasks ?? [], total: subtasks?.length ?? 0 };
+  const read = children ?? { issues: subtasks ?? [], total: subtasks?.length ?? 0, closed: null };
+  const closedRead = read.issues.filter((child) => isClosed(child.fields.status)).length;
   return {
     parent: parent == null ? null : toRelated(parent, origin),
     children: read.issues.map((child) => toRelated(child, origin)),
     childrenTotal: Math.max(read.total, read.issues.length),
+    childrenClosed: Math.max(read.closed ?? 0, closedRead),
     linked: (issuelinks ?? []).flatMap((link) =>
       link.outwardIssue !== undefined
         ? [toRelated(link.outwardIssue, origin, link.type.outward)]
@@ -444,19 +448,31 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
 
       getIssue: Effect.fn("JiraIssueTracker.getIssue")(function* (input) {
         const key = yield* requireKey("getIssue", input.key);
-        const childrenJql = `parent = ${quoted(key)} ORDER BY created ASC`;
+        const parentClause = `parent = ${quoted(key)}`;
         // Relations never fail the read: a failed search falls back to the issue's subtasks.
-        const children = jira.search({ jql: childrenJql, limit: CHILDREN_LIMIT }).pipe(
-          Effect.flatMap((found) =>
-            found.nextPageToken === null
-              ? Effect.succeed({ issues: found.issues, total: found.issues.length })
-              : jira.count(childrenJql).pipe(
-                  Effect.orElseSucceed(() => found.issues.length),
-                  Effect.map((total) => ({ issues: found.issues, total })),
-                ),
-          ),
-          Effect.orElseSucceed(() => null),
-        );
+        const children = jira
+          .search({ jql: `${parentClause} ORDER BY created ASC`, limit: CHILDREN_LIMIT })
+          .pipe(
+            Effect.flatMap((found) =>
+              found.nextPageToken === null
+                ? Effect.succeed({ issues: found.issues, total: found.issues.length, closed: null })
+                : // Past the cap Jira counts the rest; a failed count keeps what was read.
+                  Effect.all(
+                    [
+                      jira
+                        .count(parentClause)
+                        .pipe(Effect.orElseSucceed(() => found.issues.length)),
+                      jira
+                        .count(`${parentClause} AND statusCategory = Done`)
+                        .pipe(Effect.orElseSucceed(() => null)),
+                    ],
+                    { concurrency: 2 },
+                  ).pipe(
+                    Effect.map(([total, closed]) => ({ issues: found.issues, total, closed })),
+                  ),
+            ),
+            Effect.orElseSucceed(() => null),
+          );
         const [origin, issue, page, allowed, me, childIssues] = yield* Effect.all(
           [
             jira.origin,

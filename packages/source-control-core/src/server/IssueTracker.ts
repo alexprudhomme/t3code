@@ -84,6 +84,7 @@ export interface TrackerIssueRelations {
   readonly parent: TrackerRelatedIssue | null;
   readonly children: ReadonlyArray<TrackerRelatedIssue>;
   readonly childrenTotal: number;
+  readonly childrenClosed: number;
   readonly linked: ReadonlyArray<TrackerRelatedIssue>;
 }
 

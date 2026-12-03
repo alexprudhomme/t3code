@@ -45,20 +45,27 @@ describe("issueRelationGroups", () => {
   const related = (key: string, category: "open" | "closed"): IssueRelatedIssue =>
     ({ key, state: { category, name: category } }) as IssueRelatedIssue;
 
-  it("counts the children read that are done, against every child the tracker counted", () => {
+  it("keeps the tracker's counts, never fewer children than it listed", () => {
     const groups = issueRelationGroups({
       parent: null,
       children: [related("A-2", "closed"), related("A-3", "open"), related("A-4", "closed")],
-      childrenTotal: 5,
+      childrenTotal: 2,
+      childrenClosed: 4,
       linked: [],
     });
-    expect(groups).toMatchObject({ childrenDone: 2, childrenTotal: 5 });
+    expect(groups).toMatchObject({ childrenClosed: 3, childrenTotal: 3 });
   });
 
   it("shows nothing for a tracker without relations or an issue without any", () => {
     expect(issueRelationGroups(undefined)).toBeNull();
     expect(
-      issueRelationGroups({ parent: null, children: [], childrenTotal: 0, linked: [] }),
+      issueRelationGroups({
+        parent: null,
+        children: [],
+        childrenTotal: 0,
+        childrenClosed: 0,
+        linked: [],
+      }),
     ).toBeNull();
   });
 });

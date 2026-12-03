@@ -76,18 +76,19 @@ export function issueWriteAccess(detail: IssueDetail, canWrite: boolean, resolve
 }
 
 /**
- * The relations a detail shows, with how many of the children read are done, or null when there
- * is nothing to show: a tracker that reports none and an issue with none look the same.
+ * The relations a detail shows, or null when there is nothing to show: a tracker that reports
+ * none and an issue with none look the same.
  */
 export function issueRelationGroups(relations: IssueRelations | undefined) {
   if (relations === undefined) return null;
   const { parent, children, linked } = relations;
   if (parent === null && children.length === 0 && linked.length === 0) return null;
+  const childrenTotal = Math.max(relations.childrenTotal, children.length);
   return {
     parent,
     children,
-    childrenTotal: Math.max(relations.childrenTotal, children.length),
-    childrenDone: children.filter((child) => child.state.category === "closed").length,
+    childrenTotal,
+    childrenClosed: Math.min(relations.childrenClosed, childrenTotal),
     linked,
   };
 }

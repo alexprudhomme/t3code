@@ -248,6 +248,7 @@ const make = Effect.gen(function* () {
                     detail.relations.parent === null ? null : toRelated(detail.relations.parent),
                   children: detail.relations.children.map(toRelated),
                   childrenTotal: detail.relations.childrenTotal,
+                  childrenClosed: detail.relations.childrenClosed,
                   linked: detail.relations.linked.map(toRelated),
                 },
               }),

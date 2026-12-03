@@ -247,6 +247,7 @@ describe("IssueService", () => {
                   parent: related("1"),
                   children: [related("2")],
                   childrenTotal: 3,
+                  childrenClosed: 1,
                   linked: [related("4", "blocks")],
                 },
               }),
@@ -260,6 +261,7 @@ describe("IssueService", () => {
         parent: { ...related("1"), ...located },
         children: [{ ...related("2"), ...located }],
         childrenTotal: 3,
+        childrenClosed: 1,
         linked: [{ ...related("4", "blocks"), ...located }],
       });
       // A tracker that reports none leaves the field out rather than empty.

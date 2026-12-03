@@ -1002,7 +1002,7 @@ export function IssueDetailPanel({
               ) : null}
               {relations.children.length > 0 ? (
                 <IssueRelationGroup
-                  title={gt`Child issues (${{ done: relations.childrenDone }} of ${{ total: relations.childrenTotal }} done)`}
+                  title={gt`Sub-issues (${{ closed: relations.childrenClosed }} of ${{ total: relations.childrenTotal }} closed)`}
                 >
                   {relations.children.map((child) => relatedRow(child, `child:${child.key}`))}
                 </IssueRelationGroup>

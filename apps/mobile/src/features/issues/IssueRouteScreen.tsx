@@ -370,7 +370,7 @@ function IssueRelationsSection(props: {
       {groups.children.length > 0 ? (
         <View className="gap-2">
           <Text className="px-1 text-xs text-foreground-muted">
-            {gt`Child issues (${{ done: groups.childrenDone }} of ${{ total: groups.childrenTotal }} done)`}
+            {gt`Sub-issues (${{ closed: groups.childrenClosed }} of ${{ total: groups.childrenTotal }} closed)`}
           </Text>
           {groups.children.map((child) => (
             <RelatedIssueRow key={`child:${child.key}`} params={props.params} issue={child} />

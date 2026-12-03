@@ -644,6 +644,7 @@ const make = Effect.gen(function* () {
               parent: relations.parent === null ? null : { ...relations.parent, ...located },
               children: relations.children.map((child) => ({ ...child, ...located })),
               childrenTotal: relations.childrenTotal,
+              childrenClosed: relations.childrenClosed,
               linked: relations.linked.map((link) => ({ ...link, ...located })),
             },
           }),

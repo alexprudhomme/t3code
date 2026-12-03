@@ -364,6 +364,7 @@ describe("issue toolkit handlers", () => {
           parent: related("1"),
           children: [related("2")],
           childrenTotal: 4,
+          childrenClosed: 2,
           linked: [related("3", "blocks")],
         },
       };
@@ -394,6 +395,7 @@ describe("issue toolkit handlers", () => {
           parent: entry("1"),
           children: [entry("2")],
           childrenTotal: 4,
+          childrenClosed: 2,
           linked: [{ ...entry("3"), relation: "blocks" }],
         },
       });

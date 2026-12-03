@@ -22114,5 +22114,5 @@
   ],
   "d80cb3191c340e59": "Relationer",
   "7974314a8f53c841": "Överordnad",
-  "e4d740770dd0bfe9": ["Underordnade ärenden (", ["done"], " av ", ["total"], " klara)"]
+  "7bc359599ec249d9": ["Underärenden (", ["closed"], " av ", ["total"], " stängda)"]
 }

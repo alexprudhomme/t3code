@@ -13857,6 +13857,6 @@
   "6837963e9a802a65": "Bieżący folder",
   "4b223ca8d7d5896b": ["Zgłoszenie ", ["key"], " ", ["status"], ", ", ["title"]],
   "7974314a8f53c841": "Nadrzędne",
-  "e4d740770dd0bfe9": ["Zgłoszenia podrzędne (", ["done"], " z ", ["total"], " ukończonych)"],
+  "7bc359599ec249d9": ["Zgłoszenia podrzędne (", ["closed"], " z ", ["total"], " zamkniętych)"],
   "475f809d12f15731": "Powiązania"
 }
