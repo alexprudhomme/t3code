@@ -206,6 +206,30 @@ export const IssueLinkedPullRequest = Schema.Struct({
 });
 export type IssueLinkedPullRequest = typeof IssueLinkedPullRequest.Type;
 
+/** Another issue this one points at: its parent, a child, or one linked to it. */
+export const IssueRelatedIssue = Schema.Struct({
+  tracker: IssueTrackerKind,
+  host: TrimmedNonEmptyString,
+  scope: TrimmedNonEmptyString,
+  key: TrimmedNonEmptyString,
+  displayKey: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  url: TrimmedNonEmptyString,
+  state: IssueState,
+  /** A link's own wording in the tracker ("blocks", "is blocked by"); absent on parent and children. */
+  relation: Schema.optional(TrimmedNonEmptyString),
+});
+export type IssueRelatedIssue = typeof IssueRelatedIssue.Type;
+
+export const IssueRelations = Schema.Struct({
+  parent: Schema.NullOr(IssueRelatedIssue),
+  children: Schema.Array(IssueRelatedIssue),
+  /** How many children the issue has, which can exceed the ones read into `children`. */
+  childrenTotal: NonNegativeInt,
+  linked: Schema.Array(IssueRelatedIssue),
+});
+export type IssueRelations = typeof IssueRelations.Type;
+
 /**
  * What a tracker can do at all, so a surface never offers an action that would fail. The
  * service refuses a call outside these before it reaches the driver.
@@ -229,6 +253,8 @@ export const IssueCapabilities = Schema.Struct({
   search: Schema.Boolean,
   /** Some issues keep internal notes apart from customer replies; see `commentAudiences`. */
   internalComments: Schema.optional(Schema.Boolean),
+  /** A detail reports the issue's parent, children and linked issues. */
+  relations: Schema.optional(Schema.Boolean),
 });
 export type IssueCapabilities = typeof IssueCapabilities.Type;
 
@@ -272,6 +298,8 @@ export const IssueDetail = Schema.Struct({
   commentsUnavailable: Schema.optionalKey(Schema.Boolean),
   events: Schema.Array(IssueEvent),
   linkedPullRequests: Schema.Array(IssueLinkedPullRequest),
+  /** Absent from a tracker that reports no relations, which differs from an issue with none. */
+  relations: Schema.optionalKey(IssueRelations),
 });
 export type IssueDetail = typeof IssueDetail.Type;
 

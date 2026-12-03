@@ -626,16 +626,29 @@ const make = Effect.gen(function* () {
   const toDetail = (
     project: SupportedProject & { readonly writable: boolean },
     issue: TrackerIssueDetail,
-  ): IssueDetail => ({
-    ...issue,
-    tracker: project.tracker,
-    host: project.host,
-    scope: project.scope,
-    projectId: project.project.id,
-    projectTitle: project.project.title,
-    writable: project.writable,
-    capabilities: project.api.capabilities,
-  });
+  ): IssueDetail => {
+    const { relations, ...rest } = issue;
+    const located = { tracker: project.tracker, host: project.host };
+    return {
+      ...rest,
+      ...located,
+      scope: project.scope,
+      projectId: project.project.id,
+      projectTitle: project.project.title,
+      writable: project.writable,
+      capabilities: project.api.capabilities,
+      ...(relations === undefined
+        ? {}
+        : {
+            relations: {
+              parent: relations.parent === null ? null : { ...relations.parent, ...located },
+              children: relations.children.map((child) => ({ ...child, ...located })),
+              childrenTotal: relations.childrenTotal,
+              linked: relations.linked.map((link) => ({ ...link, ...located })),
+            },
+          }),
+    };
+  };
 
   const detail: IssueService["Service"]["detail"] = (input) =>
     requireProject(input).pipe(

@@ -225,6 +225,52 @@ describe("IssueService", () => {
     }),
   );
 
+  it.effect("places related issues on the tracker and host the detail was read from", () =>
+    Effect.gen(function* () {
+      const related = (key: string, relation?: string) => ({
+        scope: "other/backend",
+        key,
+        displayKey: `#${key}`,
+        title: `Issue ${key}`,
+        url: `https://github.com/other/backend/issues/${key}`,
+        state: { category: "open" as const, name: "open" },
+        ...(relation === undefined ? {} : { relation }),
+      });
+      const service = yield* makeService({
+        projects: [project({ id: "web", repository: "acme/web" })],
+        trackers: [
+          fakeTracker({
+            getIssue: (input) =>
+              Effect.succeed({
+                ...issue(input.key),
+                relations: {
+                  parent: related("1"),
+                  children: [related("2")],
+                  childrenTotal: 3,
+                  linked: [related("4", "blocks")],
+                },
+              }),
+          }),
+        ],
+      });
+      const ref = { projectId: "web" as ProjectId, tracker: GITHUB, scope: "acme/web" };
+      const detail = yield* service.detail({ ...ref, key: "7" });
+      const located = { tracker: "github", host: "github.com", scope: "other/backend" };
+      expect(detail.relations).toEqual({
+        parent: { ...related("1"), ...located },
+        children: [{ ...related("2"), ...located }],
+        childrenTotal: 3,
+        linked: [{ ...related("4", "blocks"), ...located }],
+      });
+      // A tracker that reports none leaves the field out rather than empty.
+      const plain = yield* makeService({
+        projects: [project({ id: "web", repository: "acme/web" })],
+        trackers: [fakeTracker()],
+      });
+      expect("relations" in (yield* plain.detail({ ...ref, key: "7" }))).toBe(false);
+    }),
+  );
+
   it.effect("reads another repository on the same host but refuses to write to it", () =>
     Effect.gen(function* () {
       const writes: string[] = [];

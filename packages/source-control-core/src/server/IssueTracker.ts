@@ -19,6 +19,7 @@ import type {
   IssueListState,
   IssueReaction,
   IssueReactionContent,
+  IssueRelatedIssue,
   IssueSummary,
   IssueTemplateList,
   IssueTrackerKind,
@@ -76,6 +77,16 @@ export interface IssueTarget extends IssueScopeTarget {
 export type TrackerIssueSummary = Omit<IssueSummary, "tracker" | "host" | "scope">;
 export type TrackerIssueLink = Pick<TrackerIssueSummary, "title" | "url" | "displayKey">;
 
+/** A related issue as the tracker sees it; the service attaches the tracker and host. */
+export type TrackerRelatedIssue = Omit<IssueRelatedIssue, "tracker" | "host">;
+
+export interface TrackerIssueRelations {
+  readonly parent: TrackerRelatedIssue | null;
+  readonly children: ReadonlyArray<TrackerRelatedIssue>;
+  readonly childrenTotal: number;
+  readonly linked: ReadonlyArray<TrackerRelatedIssue>;
+}
+
 export interface TrackerIssuePage {
   readonly items: ReadonlyArray<TrackerIssueSummary>;
   /** Where the next slice starts, or null once the tracker has nothing more. Opaque. */
@@ -97,6 +108,8 @@ export interface TrackerIssueDetail extends TrackerIssueSummary {
   readonly commentsUnavailable?: boolean;
   readonly events: ReadonlyArray<IssueEvent>;
   readonly linkedPullRequests: ReadonlyArray<IssueLinkedPullRequest>;
+  /** Only from a tracker whose capabilities declare `relations`. */
+  readonly relations?: TrackerIssueRelations;
 }
 
 /**

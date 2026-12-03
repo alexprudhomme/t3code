@@ -711,19 +711,24 @@ export const make: Effect.Effect<
                 ],
                 { concurrency: 3 },
               ).pipe(
-                Effect.map(([conversation, events, links]) => ({
-                  ...item,
-                  // Its type's own entry, so the category is the one that type gives the name.
-                  state: states.find((state) => state.name === item.state.name) ?? item.state,
-                  states,
-                  // Nothing cheap names the viewer here; the service already read it per host.
-                  viewer: null,
-                  viewerPermissions: VIEWER_PERMISSIONS,
-                  comments: conversation.comments,
-                  commentsCursor: conversation.nextCursor,
-                  events,
-                  linkedPullRequests: links,
-                })),
+                Effect.map(([conversation, events, links]) => {
+                  // The raw work item links feed `linkedPullRequests`; a detail's `relations` is
+                  // the parent/children/links model this tracker does not report.
+                  const { relations: _workItemLinks, ...fields } = item;
+                  return {
+                    ...fields,
+                    // Its type's own entry, so the category is the one that type gives the name.
+                    state: states.find((state) => state.name === item.state.name) ?? item.state,
+                    states,
+                    // Nothing cheap names the viewer here; the service already read it per host.
+                    viewer: null,
+                    viewerPermissions: VIEWER_PERMISSIONS,
+                    comments: conversation.comments,
+                    commentsCursor: conversation.nextCursor,
+                    events,
+                    linkedPullRequests: links,
+                  };
+                }),
               ),
             ),
           ),
