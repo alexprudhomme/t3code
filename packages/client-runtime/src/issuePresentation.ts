@@ -1,4 +1,4 @@
-import type { IssueDetail, IssueEvent } from "@t3tools/contracts";
+import type { IssueDetail, IssueEvent, IssueRelations } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -72,5 +72,22 @@ export function issueWriteAccess(detail: IssueDetail, canWrite: boolean, resolve
     states: may(true, detail.viewerPermissions.setState)
       ? detail.states.filter((state) => state.name !== detail.state.name)
       : [],
+  };
+}
+
+/**
+ * The relations a detail shows, with how many of the children read are done, or null when there
+ * is nothing to show: a tracker that reports none and an issue with none look the same.
+ */
+export function issueRelationGroups(relations: IssueRelations | undefined) {
+  if (relations === undefined) return null;
+  const { parent, children, linked } = relations;
+  if (parent === null && children.length === 0 && linked.length === 0) return null;
+  return {
+    parent,
+    children,
+    childrenTotal: Math.max(relations.childrenTotal, children.length),
+    childrenDone: children.filter((child) => child.state.category === "closed").length,
+    linked,
   };
 }

@@ -101,6 +101,33 @@ vi.mock(import("~/state/issues"), async (original) => {
       url: "https://example.atlassian.net/browse/SUP-13",
     }),
   );
+  const jiraIssue = (key: string, category: "open" | "closed", relation?: string) => ({
+    tracker: "jira",
+    host: "atlassian.net",
+    scope: key.split("-")[0],
+    key,
+    displayKey: key,
+    title: `Issue ${key}`,
+    url: `https://example.atlassian.net/browse/${key}`,
+    state: { category, name: category === "open" ? "In Progress" : "Done" },
+    ...(relation === undefined ? {} : { relation }),
+  });
+  const relationsAtom = Atom.make(
+    AsyncResult.success({
+      ...serviceDeskDetail,
+      key: "ENG-5",
+      displayKey: "ENG-5",
+      scope: "ENG",
+      url: "https://example.atlassian.net/browse/ENG-5",
+      commentAudiences: undefined,
+      relations: {
+        parent: jiraIssue("ENG-1", "open"),
+        children: [jiraIssue("ENG-6", "closed"), jiraIssue("ENG-7", "open")],
+        childrenTotal: 3,
+        linked: [jiraIssue("OPS-4", "open", "is blocked by")],
+      },
+    }),
+  );
   const candidatesAtom = Atom.make(
     AsyncResult.success({
       labels: [
@@ -124,7 +151,9 @@ vi.mock(import("~/state/issues"), async (original) => {
           ? serviceDeskAtom
           : input.key === "SUP-13"
             ? otherIssueAtom
-            : detailAtom) as never,
+            : input.key === "ENG-5"
+              ? relationsAtom
+              : detailAtom) as never,
       candidates: (() => candidatesAtom) as never,
       comment: { ...actual.issueEnvironment.comment, permissionAtom: () => allowed },
     },
@@ -357,6 +386,47 @@ describe("IssueDetailPanel", () => {
     expect(state.comment).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ body, audience: "public" }) }),
     );
+  });
+
+  it("shows an issue's parent, children and linked issues, each opening beside it", async () => {
+    setComments([]);
+    const onSelectIssue = vi.fn();
+    await using screen = await render(
+      <IssueDetailPanel
+        environmentId={"env-1" as never}
+        reference={{ ...reference, tracker: "jira" as never, scope: "ENG", key: "ENG-5" }}
+        onSelectIssue={onSelectIssue}
+      />,
+    );
+    await expect.element(screen.getByText("Relations", { exact: true })).toBeInTheDocument();
+    await expect.element(screen.getByText("Parent", { exact: true })).toBeInTheDocument();
+    // One of the two children read is done, out of three the tracker counted.
+    await expect
+      .element(screen.getByText("Child issues (1 of 3 done)", { exact: true }))
+      .toBeInTheDocument();
+    await expect.element(screen.getByText("is blocked by", { exact: true })).toBeInTheDocument();
+
+    await screen.getByRole("button", { name: /Issue OPS-4/ }).click();
+    expect(onSelectIssue).toHaveBeenLastCalledWith({
+      projectId: "project-1",
+      tracker: "jira",
+      scope: "OPS",
+      key: "OPS-4",
+      url: "https://example.atlassian.net/browse/OPS-4",
+    });
+    await screen.getByRole("button", { name: /Issue ENG-1/ }).click();
+    expect(onSelectIssue).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: "ENG", key: "ENG-1" }),
+    );
+  });
+
+  it("shows no relations for a tracker that reports none", async () => {
+    setComments([]);
+    await using screen = await render(
+      <IssueDetailPanel environmentId={"env-1" as never} reference={reference} />,
+    );
+    await expect.element(screen.getByText("Something is broken")).toBeInTheDocument();
+    expect(screen.container.textContent).not.toContain("Relations");
   });
 
   it("returns focus to Link to thread when Escape closes the thread picker", async () => {

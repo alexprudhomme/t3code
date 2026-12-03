@@ -1,7 +1,7 @@
-import type { IssueDetail, IssueState } from "@t3tools/contracts";
+import type { IssueDetail, IssueRelatedIssue, IssueState } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { issueWriteAccess } from "./issuePresentation.ts";
+import { issueRelationGroups, issueWriteAccess } from "./issuePresentation.ts";
 
 const workflow: ReadonlyArray<IssueState> = [
   { category: "open", name: "Backlog" },
@@ -38,5 +38,27 @@ describe("issueWriteAccess", () => {
     expect(issueWriteAccess(issue({ writable: false }), true).states).toEqual([]);
     expect(issueWriteAccess(issue({}), false).states).toEqual([]);
     expect(issueWriteAccess(issue({ states: [] }), true).states).toEqual([]);
+  });
+});
+
+describe("issueRelationGroups", () => {
+  const related = (key: string, category: "open" | "closed"): IssueRelatedIssue =>
+    ({ key, state: { category, name: category } }) as IssueRelatedIssue;
+
+  it("counts the children read that are done, against every child the tracker counted", () => {
+    const groups = issueRelationGroups({
+      parent: null,
+      children: [related("A-2", "closed"), related("A-3", "open"), related("A-4", "closed")],
+      childrenTotal: 5,
+      linked: [],
+    });
+    expect(groups).toMatchObject({ childrenDone: 2, childrenTotal: 5 });
+  });
+
+  it("shows nothing for a tracker without relations or an issue without any", () => {
+    expect(issueRelationGroups(undefined)).toBeNull();
+    expect(
+      issueRelationGroups({ parent: null, children: [], childrenTotal: 0, linked: [] }),
+    ).toBeNull();
   });
 });

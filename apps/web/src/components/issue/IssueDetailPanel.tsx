@@ -1,5 +1,9 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { issueEventSentence, issueWriteAccess } from "@t3tools/client-runtime/issue-presentation";
+import {
+  issueEventSentence,
+  issueRelationGroups,
+  issueWriteAccess,
+} from "@t3tools/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
 import {
   issueAssigneeHeld,
@@ -22,6 +26,7 @@ import type {
   IssueEventReference,
   IssueLabelCandidate,
   IssueLinkedPullRequest,
+  IssueRelatedIssue,
   IssueListEntry,
   IssueReaction,
   IssueRef,
@@ -83,7 +88,11 @@ import { IssueThreadLinks } from "./IssueThreadLinks";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 import { ReactionBar } from "../pullRequest/PullRequestReactions";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
-import { issueTrackerPresentation, issueStatePresentation } from "./issuePresentation";
+import {
+  IssueStateGlyph,
+  issueTrackerPresentation,
+  issueStatePresentation,
+} from "./issuePresentation";
 
 function IssueReactionBar({
   reactions,
@@ -397,6 +406,47 @@ function LinkedPullRequestRow({
   );
 }
 
+function IssueRelatedRow({
+  issue,
+  onSelect,
+}: {
+  issue: IssueRelatedIssue;
+  onSelect: (() => void) | null;
+}) {
+  const body = (
+    <>
+      <IssueStateGlyph state={issue.state} />
+      {issue.relation !== undefined ? (
+        <span className="shrink-0 text-xs text-muted-foreground">{issue.relation}</span>
+      ) : null}
+      <span className="min-w-0 flex-1 truncate text-sm">{issue.title}</span>
+      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+        {issue.displayKey}
+      </span>
+    </>
+  );
+  const className =
+    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent";
+  return onSelect ? (
+    <button type="button" className={className} onClick={onSelect}>
+      {body}
+    </button>
+  ) : (
+    <a href={issue.url} target="_blank" rel="noopener noreferrer" className={className}>
+      {body}
+    </a>
+  );
+}
+
+function IssueRelationGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="px-2 text-xs font-medium text-muted-foreground">{title}</span>
+      {children}
+    </div>
+  );
+}
+
 /** The sentence for an event, its source shown as a link where the tracker named one. */
 function IssueEventText({
   event,
@@ -550,6 +600,27 @@ export function IssueDetailPanel({
     });
     return true;
   };
+
+  const relations = issueRelationGroups(detail?.relations);
+  const relatedRow = (issue: IssueRelatedIssue, key: string) => (
+    <IssueRelatedRow
+      key={key}
+      issue={issue}
+      onSelect={
+        onSelectIssue
+          ? () =>
+              onSelectIssue({
+                projectId: reference.projectId,
+                tracker: issue.tracker,
+                ...host,
+                scope: issue.scope,
+                key: issue.key,
+                url: issue.url,
+              })
+          : null
+      }
+    />
+  );
 
   const loadOlder = async () => {
     const failure = await pager.loadOlder(registry, (cursor) =>
@@ -916,6 +987,36 @@ export function IssueDetailPanel({
             ) : null}
           </div>
         </PullRequestSection>
+
+        {relations !== null ? (
+          <PullRequestSection
+            key={`relations:${detail.url}`}
+            openKey={`${scrollKey}:relations`}
+            title={gt`Relations`}
+          >
+            <div className="flex flex-col gap-3">
+              {relations.parent !== null ? (
+                <IssueRelationGroup title={gt`Parent`}>
+                  {relatedRow(relations.parent, "parent")}
+                </IssueRelationGroup>
+              ) : null}
+              {relations.children.length > 0 ? (
+                <IssueRelationGroup
+                  title={gt`Child issues (${{ done: relations.childrenDone }} of ${{ total: relations.childrenTotal }} done)`}
+                >
+                  {relations.children.map((child) => relatedRow(child, `child:${child.key}`))}
+                </IssueRelationGroup>
+              ) : null}
+              {relations.linked.length > 0 ? (
+                <IssueRelationGroup title={gt`Linked issues`}>
+                  {relations.linked.map((link) =>
+                    relatedRow(link, `link:${link.relation ?? ""}:${link.key}`),
+                  )}
+                </IssueRelationGroup>
+              ) : null}
+            </div>
+          </PullRequestSection>
+        ) : null}
 
         {detail.linkedPullRequests.length > 0 ? (
           <PullRequestSection

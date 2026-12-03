@@ -23855,5 +23855,8 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "d80cb3191c340e59": "Powiązania",
+  "7974314a8f53c841": "Nadrzędne",
+  "e4d740770dd0bfe9": ["Zgłoszenia podrzędne (", ["done"], " z ", ["total"], " ukończonych)"]
 }

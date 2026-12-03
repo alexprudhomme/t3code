@@ -22247,5 +22247,8 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "d80cb3191c340e59": "Relaciones",
+  "7974314a8f53c841": "Principal",
+  "e4d740770dd0bfe9": ["Issues secundarias (", ["done"], " de ", ["total"], " hechas)"]
 }
