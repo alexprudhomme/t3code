@@ -19,7 +19,9 @@ import {
 import type {
   IssueTrackerError,
   StandaloneIssueTrackerApi,
+  TrackerIssueRelations,
   TrackerIssueSummary,
+  TrackerRelatedIssue,
 } from "@t3tools/source-control-core/server/IssueTracker";
 
 import { adfToMarkdown, hasUnwritableContent, markdownToAdf } from "./adf.ts";
@@ -64,6 +66,7 @@ const CAPABILITIES: IssueCapabilities = {
   events: true,
   search: true,
   internalComments: true,
+  relations: true,
 };
 
 const EVERYTHING: IssueViewerPermissions = {
@@ -75,6 +78,7 @@ const EVERYTHING: IssueViewerPermissions = {
 };
 
 const COMMENTS_PAGE = 50;
+const CHILDREN_LIMIT = 50;
 const CATEGORY_ORDER = ["new", "indeterminate", "done"];
 
 /** Jira writes `+0000` where ISO 8601 has `+00:00`. */
@@ -147,6 +151,51 @@ function toStates(issue: JiraApi.JiraIssue): IssueState[] {
     return index === -1 ? 1 : index;
   };
   return [...byName.values()].toSorted((a, b) => rank(a) - rank(b)).map(toState);
+}
+
+function toRelated(
+  issue: JiraApi.JiraIssueStub,
+  origin: string,
+  relation?: string,
+): TrackerRelatedIssue {
+  return {
+    scope: issue.key.slice(0, Math.max(0, issue.key.lastIndexOf("-"))) || issue.key,
+    key: issue.key,
+    displayKey: issue.key,
+    title: issue.fields.summary,
+    url: `${origin}/browse/${issue.key}`,
+    state: toState(issue.fields.status),
+    ...(relation?.trim() ? { relation: relation.trim() } : {}),
+  };
+}
+
+/**
+ * A link reads from this issue's side: Jira names the other issue `outwardIssue` when this one
+ * is the link's subject ("blocks"), and `inwardIssue` when it is the object ("is blocked by").
+ */
+function toRelations(
+  issue: JiraApi.JiraIssue,
+  origin: string,
+  children: {
+    readonly issues: ReadonlyArray<JiraApi.JiraIssueStub>;
+    readonly total: number;
+  } | null,
+): TrackerIssueRelations {
+  const { parent, subtasks, issuelinks } = issue.fields;
+  // The children search covers epics and subtasks alike; subtasks are what is left when it fails.
+  const read = children ?? { issues: subtasks ?? [], total: subtasks?.length ?? 0 };
+  return {
+    parent: parent == null ? null : toRelated(parent, origin),
+    children: read.issues.map((child) => toRelated(child, origin)),
+    childrenTotal: Math.max(read.total, read.issues.length),
+    linked: (issuelinks ?? []).flatMap((link) =>
+      link.outwardIssue !== undefined
+        ? [toRelated(link.outwardIssue, origin, link.type.outward)]
+        : link.inwardIssue !== undefined
+          ? [toRelated(link.inwardIssue, origin, link.type.inward)]
+          : [],
+    ),
+  };
 }
 
 function toComment(comment: JiraApi.JiraComment, issueUrl: string): IssueComment {
@@ -395,7 +444,20 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
 
       getIssue: Effect.fn("JiraIssueTracker.getIssue")(function* (input) {
         const key = yield* requireKey("getIssue", input.key);
-        const [origin, issue, page, allowed, me] = yield* Effect.all(
+        const childrenJql = `parent = ${quoted(key)} ORDER BY created ASC`;
+        // Relations never fail the read: a failed search falls back to the issue's subtasks.
+        const children = jira.search({ jql: childrenJql, limit: CHILDREN_LIMIT }).pipe(
+          Effect.flatMap((found) =>
+            found.nextPageToken === null
+              ? Effect.succeed({ issues: found.issues, total: found.issues.length })
+              : jira.count(childrenJql).pipe(
+                  Effect.orElseSucceed(() => found.issues.length),
+                  Effect.map((total) => ({ issues: found.issues, total })),
+                ),
+          ),
+          Effect.orElseSucceed(() => null),
+        );
+        const [origin, issue, page, allowed, me, childIssues] = yield* Effect.all(
           [
             jira.origin,
             jira.getIssue(key),
@@ -409,8 +471,9 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
               ])
               .pipe(Effect.orElseSucceed(() => null)),
             jira.myself().pipe(Effect.orElseSucceed(() => null)),
+            children,
           ],
-          { concurrency: 5 },
+          { concurrency: 6 },
         );
         const summary = toSummary(issue, origin, page.total);
         return {
@@ -435,6 +498,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
           commentsCursor: page.total > page.comments.length ? String(page.comments.length) : null,
           events: toEvents(issue.changelog?.histories ?? []),
           linkedPullRequests: [],
+          relations: toRelations(issue, origin, childIssues),
         };
       }),
 

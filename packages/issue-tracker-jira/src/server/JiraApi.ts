@@ -62,6 +62,21 @@ const IssueProject = Schema.Struct({
   projectTypeKey: Schema.optional(Schema.String),
 });
 
+/** Another issue as a parent, subtask or link names it: enough to show a row. */
+const IssueStub = Schema.Struct({
+  key: Schema.String,
+  fields: Schema.Struct({ summary: Schema.String, status: Status }),
+});
+export type JiraIssueStub = typeof IssueStub.Type;
+
+const IssueLink = Schema.Struct({
+  id: Schema.String,
+  type: Schema.Struct({ inward: Schema.String, outward: Schema.String }),
+  inwardIssue: Schema.optional(IssueStub),
+  outwardIssue: Schema.optional(IssueStub),
+});
+export type JiraIssueLink = typeof IssueLink.Type;
+
 const Issue = Schema.Struct({
   id: Schema.String,
   key: Schema.String,
@@ -76,6 +91,9 @@ const Issue = Schema.Struct({
     updated: Schema.String,
     resolutiondate: Schema.optional(Schema.NullOr(Schema.String)),
     description: Schema.optional(Schema.Unknown),
+    parent: Schema.optional(Schema.NullOr(IssueStub)),
+    subtasks: Schema.optional(Schema.NullOr(Schema.Array(IssueStub))),
+    issuelinks: Schema.optional(Schema.NullOr(Schema.Array(IssueLink))),
   }),
   transitions: Schema.optional(Schema.Array(Transition)),
   changelog: Schema.optional(Schema.Struct({ histories: Schema.Array(History) })),
@@ -191,7 +209,12 @@ export class JiraApi extends Context.Service<
       { readonly issues: ReadonlyArray<JiraIssue>; readonly nextPageToken: string | null },
       IssueTrackerError
     >;
-    /** With the description, the transitions the account may make, and the change history. */
+    /** How many issues a query matches, as Jira estimates it. */
+    readonly count: (jql: string) => Effect.Effect<number, IssueTrackerError>;
+    /**
+     * With the description, its parent, subtasks and links, the transitions the account may
+     * make, and the change history.
+     */
     readonly getIssue: (key: string) => Effect.Effect<JiraIssue, IssueTrackerError>;
     /** Newest first, `startAt` counting from the newest. */
     readonly getComments: (input: {
@@ -401,12 +424,19 @@ export const make = Effect.gen(function* () {
       Effect.map((page) => ({ issues: page.issues, nextPageToken: page.nextPageToken ?? null })),
     );
 
+  const count: JiraApi["Service"]["count"] = (jql) =>
+    send("count", Schema.Struct({ count: Schema.Number }), {
+      method: "POST",
+      path: "/rest/api/3/search/approximate-count",
+      body: { jql },
+    }).pipe(Effect.map((answer) => answer.count));
+
   const getIssue: JiraApi["Service"]["getIssue"] = (key) =>
     send("getIssue", Issue, {
       method: "GET",
       path: `/rest/api/3/issue/${encodeURIComponent(key)}`,
       query: {
-        fields: [...ISSUE_FIELDS, "description"].join(","),
+        fields: [...ISSUE_FIELDS, "description", "parent", "subtasks", "issuelinks"].join(","),
         expand: "transitions,changelog",
       },
     });
@@ -551,6 +581,7 @@ export const make = Effect.gen(function* () {
     myself,
     projects,
     search,
+    count,
     getIssue,
     getComments,
     permissions,

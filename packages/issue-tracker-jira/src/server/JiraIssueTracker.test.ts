@@ -340,6 +340,153 @@ describe("JiraIssueTracker", () => {
     }),
   );
 
+  it.effect("reads an epic's children with how many are done, and its links in Jira's words", () =>
+    Effect.gen(function* () {
+      const stub = (key: string, state = IN_PROGRESS) => ({
+        key,
+        fields: { summary: `Issue ${key}`, status: state },
+      });
+      const { tracker, requests } = fakeJira({
+        "GET /rest/api/3/myself": () => JULIUS,
+        "GET /rest/api/3/issue/ENG-1/comment": () => ({ total: 0, comments: [] }),
+        "GET /rest/api/3/mypermissions": () => ({ permissions: {} }),
+        "GET /rest/api/3/issue/ENG-1": ({ query }) => {
+          expect(query.get("fields")?.split(",")).toEqual(
+            expect.arrayContaining(["parent", "subtasks", "issuelinks"]),
+          );
+          return issue("ENG-1", {
+            parent: null,
+            subtasks: [],
+            issuelinks: [
+              {
+                id: "l1",
+                type: { name: "Blocks", inward: "is blocked by", outward: "blocks" },
+                outwardIssue: stub("OPS-4"),
+              },
+              {
+                id: "l2",
+                type: { name: "Duplicate", inward: "is duplicated by", outward: "duplicates" },
+                inwardIssue: stub("ENG-9", DONE),
+              },
+            ],
+          });
+        },
+        "POST /rest/api/3/search/jql": ({ body }) => {
+          expect(body).toMatchObject({ jql: 'parent = "ENG-1" ORDER BY created ASC' });
+          return {
+            issues: [
+              issue("ENG-2", { status: DONE }),
+              issue("ENG-3", { status: DONE }),
+              issue("ENG-4"),
+            ],
+            nextPageToken: "more",
+          };
+        },
+        "POST /rest/api/3/search/approximate-count": ({ body }) => {
+          expect(body).toEqual({ jql: 'parent = "ENG-1" ORDER BY created ASC' });
+          return { count: 5 };
+        },
+      });
+      const api = yield* tracker;
+      expect(api.capabilities.relations).toBe(true);
+      const detail = yield* api.getIssue({ ...target, key: "ENG-1" });
+      expect(detail.relations).toEqual({
+        parent: null,
+        children: [
+          {
+            scope: "ENG",
+            key: "ENG-2",
+            displayKey: "ENG-2",
+            title: "Issue ENG-2",
+            url: "https://acme.atlassian.net/browse/ENG-2",
+            state: { category: "closed", name: "Done" },
+          },
+          expect.objectContaining({ key: "ENG-3", state: { category: "closed", name: "Done" } }),
+          expect.objectContaining({
+            key: "ENG-4",
+            state: { category: "open", name: "In Progress" },
+          }),
+        ],
+        // A capped search counts the rest instead of reading them.
+        childrenTotal: 5,
+        linked: [
+          {
+            scope: "OPS",
+            key: "OPS-4",
+            displayKey: "OPS-4",
+            title: "Issue OPS-4",
+            url: "https://acme.atlassian.net/browse/OPS-4",
+            state: { category: "open", name: "In Progress" },
+            relation: "blocks",
+          },
+          expect.objectContaining({
+            key: "ENG-9",
+            state: { category: "closed", name: "Done" },
+            relation: "is duplicated by",
+          }),
+        ],
+      });
+      expect(requests.filter((request) => request.path.includes("/search/"))).toHaveLength(2);
+    }),
+  );
+
+  it.effect("reads a subtask's parent, and falls back to subtasks when the search fails", () =>
+    Effect.gen(function* () {
+      const stub = (key: string, state = TODO) => ({
+        key,
+        fields: { summary: `Issue ${key}`, status: state },
+      });
+      const { tracker } = fakeJira({
+        "GET /rest/api/3/myself": () => JULIUS,
+        "GET /rest/api/3/issue/ENG-5/comment": () => ({ total: 0, comments: [] }),
+        "GET /rest/api/3/mypermissions": () => ({ permissions: {} }),
+        "GET /rest/api/3/issue/ENG-5": () =>
+          issue("ENG-5", {
+            parent: stub("ENG-1", IN_PROGRESS),
+            subtasks: [stub("ENG-6", DONE), stub("ENG-7")],
+          }),
+        "POST /rest/api/3/search/jql": () =>
+          Response.json({ errorMessages: ["The search is down."] }, { status: 500 }),
+      });
+      const api = yield* tracker;
+      const detail = yield* api.getIssue({ ...target, key: "ENG-5" });
+      expect(detail.key).toBe("ENG-5");
+      expect(detail.relations).toEqual({
+        parent: expect.objectContaining({
+          key: "ENG-1",
+          scope: "ENG",
+          state: { category: "open", name: "In Progress" },
+        }),
+        children: [
+          expect.objectContaining({ key: "ENG-6", state: { category: "closed", name: "Done" } }),
+          expect.objectContaining({ key: "ENG-7", state: { category: "open", name: "To Do" } }),
+        ],
+        childrenTotal: 2,
+        linked: [],
+      });
+    }),
+  );
+
+  it.effect("reports no relations as empty groups", () =>
+    Effect.gen(function* () {
+      const { tracker } = fakeJira({
+        "GET /rest/api/3/myself": () => JULIUS,
+        "GET /rest/api/3/issue/ENG-8/comment": () => ({ total: 0, comments: [] }),
+        "GET /rest/api/3/mypermissions": () => ({ permissions: {} }),
+        "GET /rest/api/3/issue/ENG-8": () => issue("ENG-8"),
+        "POST /rest/api/3/search/jql": () => ({ issues: [] }),
+      });
+      const api = yield* tracker;
+      const detail = yield* api.getIssue({ ...target, key: "ENG-8" });
+      expect(detail.relations).toEqual({
+        parent: null,
+        children: [],
+        childrenTotal: 0,
+        linked: [],
+      });
+    }),
+  );
+
   it.effect("moves an issue by the transition that leads to the named status", () =>
     Effect.gen(function* () {
       const { tracker, requests } = fakeJira({
