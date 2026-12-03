@@ -12863,5 +12863,9 @@
   "0ee67c40e79362f8": "Dossier de travail introuvable",
   "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
-  "6837963e9a802a65": "Dossier actuel"
+  "6837963e9a802a65": "Dossier actuel",
+  "4b223ca8d7d5896b": ["Ticket ", ["key"], " ", ["status"], ", ", ["title"]],
+  "7974314a8f53c841": "Parent",
+  "e4d740770dd0bfe9": ["Tickets enfants (", ["done"], " sur ", ["total"], " terminés)"],
+  "475f809d12f15731": "Relations"
 }

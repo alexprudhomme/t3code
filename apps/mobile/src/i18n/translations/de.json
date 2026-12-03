@@ -12855,5 +12855,9 @@
   "0ee67c40e79362f8": "Arbeitsordner fehlt",
   "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
-  "6837963e9a802a65": "Aktueller Ordner"
+  "6837963e9a802a65": "Aktueller Ordner",
+  "4b223ca8d7d5896b": [["status"], " Issue ", ["key"], ", ", ["title"]],
+  "7974314a8f53c841": "Übergeordnet",
+  "e4d740770dd0bfe9": ["Untergeordnete Issues (", ["done"], " von ", ["total"], " erledigt)"],
+  "475f809d12f15731": "Beziehungen"
 }

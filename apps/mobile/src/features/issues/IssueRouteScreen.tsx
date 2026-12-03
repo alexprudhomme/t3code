@@ -1,6 +1,9 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { issueEventSentence } from "@t3tools/client-runtime/issue-presentation";
+import {
+  issueEventSentence,
+  issueRelationGroups,
+} from "@t3tools/client-runtime/issue-presentation";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
@@ -11,6 +14,8 @@ import type {
   IssueEventReference,
   IssueLinkedPullRequest,
   IssueReaction,
+  IssueRelatedIssue,
+  IssueRelations,
   IssueState,
   IssueSummary,
 } from "@t3tools/contracts";
@@ -297,6 +302,93 @@ function LinkedPullRequests(props: {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+function RelatedIssueRow(props: {
+  readonly params: IssueParams;
+  readonly issue: IssueRelatedIssue;
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const { issue } = props;
+  const status = issueStatus(issue.state);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={gt`${{ status: status.label }} issue ${{ key: issue.displayKey }}, ${{ title: issue.title }}`}
+      onPress={() =>
+        navigation.dispatch(
+          StackActions.push("Issue", {
+            environmentId: props.params.environmentId,
+            projectId: props.params.projectId,
+            tracker: issue.tracker,
+            ...(props.params.host ? { host: props.params.host } : {}),
+            scope: issue.scope,
+            issueKey: issue.key,
+          }),
+        )
+      }
+      className="flex-row items-center gap-2 rounded-2xl bg-grouped-card p-3 active:opacity-70"
+    >
+      <SymbolView name={status.icon} size={15} tintColorClassName={status.tint} />
+      <View className="min-w-0 flex-1">
+        <Text className="text-sm" numberOfLines={2}>
+          {issue.title}
+        </Text>
+        <Text className="font-mono text-2xs text-foreground-muted" numberOfLines={1}>
+          {issue.relation === undefined
+            ? issue.displayKey
+            : `${issue.relation} · ${issue.displayKey}`}
+        </Text>
+      </View>
+      <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+    </Pressable>
+  );
+}
+
+/** Parent, children and linked issues; hidden when the tracker reports none. */
+function IssueRelationsSection(props: {
+  readonly params: IssueParams;
+  readonly relations: IssueRelations | undefined;
+}) {
+  const gt = useGT();
+  const groups = issueRelationGroups(props.relations);
+  if (groups === null) return null;
+  return (
+    <View className="gap-2">
+      <PullRequestSectionHeading>
+        <T>Relations</T>
+      </PullRequestSectionHeading>
+      {groups.parent !== null ? (
+        <View className="gap-2">
+          <Text className="px-1 text-xs text-foreground-muted">{gt`Parent`}</Text>
+          <RelatedIssueRow params={props.params} issue={groups.parent} />
+        </View>
+      ) : null}
+      {groups.children.length > 0 ? (
+        <View className="gap-2">
+          <Text className="px-1 text-xs text-foreground-muted">
+            {gt`Child issues (${{ done: groups.childrenDone }} of ${{ total: groups.childrenTotal }} done)`}
+          </Text>
+          {groups.children.map((child) => (
+            <RelatedIssueRow key={`child:${child.key}`} params={props.params} issue={child} />
+          ))}
+        </View>
+      ) : null}
+      {groups.linked.length > 0 ? (
+        <View className="gap-2">
+          <Text className="px-1 text-xs text-foreground-muted">{gt`Linked issues`}</Text>
+          {groups.linked.map((link) => (
+            <RelatedIssueRow
+              key={`link:${link.relation ?? ""}:${link.key}`}
+              params={props.params}
+              issue={link}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -751,6 +843,7 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                         ) : undefined
                       }
                     />
+                    <IssueRelationsSection params={params} relations={detail.relations} />
                     {detail.linkedPullRequests.length > 0 ? (
                       <LinkedPullRequests params={params} links={detail.linkedPullRequests} />
                     ) : null}

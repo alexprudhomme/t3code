@@ -12683,5 +12683,9 @@
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
-  "6837963e9a802a65": "Nuvarande mapp"
+  "6837963e9a802a65": "Nuvarande mapp",
+  "4b223ca8d7d5896b": [["status"], " ärende ", ["key"], ", ", ["title"]],
+  "7974314a8f53c841": "Överordnad",
+  "e4d740770dd0bfe9": ["Underordnade ärenden (", ["done"], " av ", ["total"], " klara)"],
+  "475f809d12f15731": "Relationer"
 }

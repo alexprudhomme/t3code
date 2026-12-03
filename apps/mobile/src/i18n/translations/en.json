@@ -12610,5 +12610,9 @@
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
-  "6837963e9a802a65": "Current folder"
+  "6837963e9a802a65": "Current folder",
+  "4b223ca8d7d5896b": [["status"], " issue ", ["key"], ", ", ["title"]],
+  "7974314a8f53c841": "Parent",
+  "e4d740770dd0bfe9": ["Child issues (", ["done"], " of ", ["total"], " done)"],
+  "475f809d12f15731": "Relations"
 }

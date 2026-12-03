@@ -12818,5 +12818,9 @@
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
-  "6837963e9a802a65": "Carpeta actual"
+  "6837963e9a802a65": "Carpeta actual",
+  "4b223ca8d7d5896b": ["Issue ", ["key"], " ", ["status"], ", ", ["title"]],
+  "7974314a8f53c841": "Principal",
+  "e4d740770dd0bfe9": ["Issues secundarias (", ["done"], " de ", ["total"], " hechas)"],
+  "475f809d12f15731": "Relaciones"
 }
