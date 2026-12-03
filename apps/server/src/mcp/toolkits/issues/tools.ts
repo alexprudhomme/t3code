@@ -164,6 +164,15 @@ export const ListIssuesResult = Schema.Struct({
 });
 export type ListIssuesResult = typeof ListIssuesResult.Type;
 
+const RelatedIssueEntry = Schema.Struct({
+  key: Schema.String,
+  url: Schema.String,
+  title: Schema.String,
+  state: IssueState,
+  /** The link's wording in the tracker, such as "blocks" or "is blocked by". */
+  relation: Schema.optional(Schema.String),
+});
+
 export const ReadIssueResult = Schema.Struct({
   ...IssueIdentity,
   displayKey: Schema.String,
@@ -198,6 +207,16 @@ export const ReadIssueResult = Schema.Struct({
       title: Schema.String,
       state: Schema.String,
       closesIssue: Schema.Boolean,
+    }),
+  ),
+  /** Absent when the tracker reports no relations. Read a related issue by its url. */
+  relations: Schema.optional(
+    Schema.Struct({
+      parent: Schema.NullOr(RelatedIssueEntry),
+      children: Schema.Array(RelatedIssueEntry),
+      /** Can exceed the children listed. */
+      childrenTotal: Schema.Number,
+      linked: Schema.Array(RelatedIssueEntry),
     }),
   ),
 });

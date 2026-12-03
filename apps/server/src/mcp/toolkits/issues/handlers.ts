@@ -1,6 +1,7 @@
 import {
   threadIssueKeysEqual,
   type IssueDetail,
+  type IssueRelatedIssue,
   type IssueRef,
   type OrchestrationV2ThreadShell,
   type ProjectId,
@@ -37,6 +38,16 @@ interface ResolvedTarget extends IssueRef {
 }
 
 /** What the tools report from a thread shell; exported so the shape is testable without a layer. */
+function toRelated(issue: IssueRelatedIssue) {
+  return {
+    key: issue.key,
+    url: issue.url,
+    title: issue.title,
+    state: issue.state,
+    ...(issue.relation === undefined ? {} : { relation: issue.relation }),
+  };
+}
+
 function listThreadIssues(
   thread: Pick<OrchestrationV2ThreadShell, "issues">,
 ): ListThreadIssuesResult {
@@ -229,6 +240,17 @@ const make = Effect.gen(function* () {
             state: pullRequest.state,
             closesIssue: pullRequest.closesIssue,
           })),
+          ...(detail.relations === undefined
+            ? {}
+            : {
+                relations: {
+                  parent:
+                    detail.relations.parent === null ? null : toRelated(detail.relations.parent),
+                  children: detail.relations.children.map(toRelated),
+                  childrenTotal: detail.relations.childrenTotal,
+                  linked: detail.relations.linked.map(toRelated),
+                },
+              }),
         };
       }),
     ),

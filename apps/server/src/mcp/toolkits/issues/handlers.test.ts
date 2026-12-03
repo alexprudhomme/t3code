@@ -345,6 +345,64 @@ describe("issue toolkit handlers", () => {
     }),
   );
 
+  it.effect("reads an issue's parent, children and linked issues", () =>
+    Effect.gen(function* () {
+      const related = (key: string, relation?: string) => ({
+        tracker: GITHUB,
+        host: "github.com",
+        scope: "t3tools/t3code",
+        key,
+        displayKey: `#${key}`,
+        title: `Issue ${key}`,
+        url: `https://github.com/T3Tools/T3Code/issues/${key}`,
+        state: { category: "closed" as const, name: "closed" },
+        ...(relation === undefined ? {} : { relation }),
+      });
+      const withRelations: IssueDetail = {
+        ...detail,
+        relations: {
+          parent: related("1"),
+          children: [related("2")],
+          childrenTotal: 4,
+          linked: [related("3", "blocks")],
+        },
+      };
+      const harness = yield* makeHarness(
+        [],
+        Layer.mock(IssueService.IssueService)({
+          detail: () => Effect.succeed(withRelations),
+          resolveUrl: (url) =>
+            Effect.succeed({
+              projectId: PROJECT_ID,
+              tracker: GITHUB,
+              host: "github.com",
+              scope: "t3tools/t3code",
+              key: url.split("/").at(-1)!,
+              writable: true,
+            }),
+        }),
+      );
+      const result = yield* harness.call("read_issue", { url: detail.url });
+      const entry = (key: string) => ({
+        key,
+        url: `https://github.com/T3Tools/T3Code/issues/${key}`,
+        title: `Issue ${key}`,
+        state: { category: "closed", name: "closed" },
+      });
+      expect(result).toMatchObject({
+        relations: {
+          parent: entry("1"),
+          children: [entry("2")],
+          childrenTotal: 4,
+          linked: [{ ...entry("3"), relation: "blocks" }],
+        },
+      });
+      // A tracker that reports none leaves the field out.
+      const plain = yield* (yield* makeHarness()).call("read_issue", { url: detail.url });
+      expect("relations" in plain).toBe(false);
+    }),
+  );
+
   it.effect("refuses a credential without the issues capability", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
